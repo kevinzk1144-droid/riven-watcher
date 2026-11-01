@@ -15,12 +15,12 @@ so I get notified in time instead of searching by hand.
 - Send each match to a Discord channel with riven name, price, seller, and status
 
 ## Future Plans
-- Discord commands to change filters from chat
-- Seller blacklist / whitelist
 - "Cheapness" score compared with the market average
 - Price history tracking and CSV export
-- Preset filter profiles
-- Daily summary report
+- Seller blacklist / whitelist
+- Unit tests for the filter and deduplication logic
+- Discord commands to change filters from chat
+- Saved filter preset profiles
 
 ## Tech Stack
 - **Language:** Java
@@ -34,8 +34,13 @@ so I get notified in time instead of searching by hand.
    *Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL*
 2. Create a file named `config.txt` in the project root and paste the webhook URL
    into it. This file is listed in `.gitignore` and is never committed.
-3. Add the rivens you want to `data/watchlist.txt`, one per line: in the format
+3. Add the rivens you want to `data/watchlist.txt`, one per line, in the format
    `weapon, max price, required stats`. For example:
+   ```
+   rubico, 300, critical_chance critical_damage
+   soma, 150, multishot
+   cedo, 500, status_chance
+   ```
    - **weapon**: the weapon's name on warframe.market, in lowercase
    - **max price**: the highest buyout price in platinum you are willing to pay
    - **required stats**: stats the riven must have, separated by spaces
@@ -47,14 +52,16 @@ so I get notified in time instead of searching by hand.
 5. Leave it running. Matching rivens will appear in your Discord channel.
 
 ## Project Structure
+```
 riven-watcher/
 ├── README.md
-├── .gitignore # keeps config.txt and seen_ids.txt out of the repo
-├── src/ # Java source code
-├── tests/ # tests
+├── .gitignore          # keeps config.txt and seen_ids.txt out of the repo
+├── src/                # Java source code
+├── tests/              # tests
 ├── data/
-│ └── watchlist.txt # rivens to watch for
+│   └── watchlist.txt   # rivens to watch for
 └── docs/
-├── eisenhower.pdf # Eisenhower matrix
-├── diagram.png # system diagram
-└── diagram.drawio # diagram source file
+    ├── eisenhower.pdf  # Eisenhower matrix
+    ├── diagram.png     # system diagram
+    └── diagram.drawio  # diagram source file
+```
