@@ -55,12 +55,21 @@ public class RivenWatcher {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 List<WatchRule> rules = readWatchlist();
+                Set<String> blacklist = SellerBlacklist.read();
 
                 if (rules.isEmpty()) {
                     System.out.println("Watchlist has no valid rules.");
                 } else {
                     System.out.println("Loaded watch rules: " + rules.size());
-                    checkAuctions(client, webhookUrl, rules, sentIds);
+                    System.out.println("Blocked sellers: " + blacklist.size());
+
+                    checkAuctions(
+                            client,
+                            webhookUrl,
+                            rules,
+                            sentIds,
+                            blacklist
+                    );
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -134,12 +143,14 @@ public class RivenWatcher {
                 continue;
             }
 
-            // Keep the final empty field for rules without required attributes.
+            // Keep the final empty field when no attributes are required.
             String[] parts = line.split(",", -1);
 
             if (parts.length != 3) {
-                System.out.println("Invalid watchlist line " + (i + 1)
-                        + ": expected weapon,max price,attributes");
+                System.out.println(
+                        "Invalid watchlist line " + (i + 1)
+                                + ": expected weapon,max price,attributes"
+                );
                 continue;
             }
 
@@ -148,8 +159,10 @@ public class RivenWatcher {
             String attributesText = parts[2].trim().toLowerCase(Locale.ROOT);
 
             if (weapon.isEmpty()) {
-                System.out.println("Invalid watchlist line " + (i + 1)
-                        + ": weapon is empty");
+                System.out.println(
+                        "Invalid watchlist line " + (i + 1)
+                                + ": weapon is empty"
+                );
                 continue;
             }
 
@@ -162,8 +175,10 @@ public class RivenWatcher {
                     throw new NumberFormatException();
                 }
             } catch (NumberFormatException e) {
-                System.out.println("Invalid watchlist line " + (i + 1)
-                        + ": max price must be a non-negative integer");
+                System.out.println(
+                        "Invalid watchlist line " + (i + 1)
+                                + ": max price must be a non-negative integer"
+                );
                 continue;
             }
 
@@ -185,7 +200,8 @@ public class RivenWatcher {
             HttpClient client,
             String webhookUrl,
             List<WatchRule> rules,
-            Set<String> sentIds
+            Set<String> sentIds,
+            Set<String> blacklist
     ) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(AUCTIONS_URL))
@@ -214,6 +230,7 @@ public class RivenWatcher {
 
         int matches = 0;
         int newlySent = 0;
+        int blocked = 0;
 
         for (JsonElement element : auctions) {
             try {
@@ -227,6 +244,11 @@ public class RivenWatcher {
                 Riven riven = parseRiven(auction, item);
 
                 if (!matchesAnyRule(riven, rules)) {
+                    continue;
+                }
+
+                if (SellerBlacklist.contains(blacklist, riven.seller)) {
+                    blocked++;
                     continue;
                 }
 
@@ -252,7 +274,10 @@ public class RivenWatcher {
                     // Remember it in this run even if saving to disk fails.
                     sentIds.add(riven.id);
                     newlySent++;
-                    System.out.println("Discord notification sent: " + riven.id);
+
+                    System.out.println(
+                            "Discord notification sent: " + riven.id
+                    );
 
                     try {
                         saveSeenId(riven.id);
@@ -266,19 +291,27 @@ public class RivenWatcher {
                         );
                     }
                 } else {
-                    System.out.println("Discord notification failed: " + riven.id);
+                    System.out.println(
+                            "Discord notification failed: " + riven.id
+                    );
                 }
 
             } catch (RuntimeException e) {
-                System.out.println("Skipping invalid auction: " + errorDetails(e));
+                System.out.println(
+                        "Skipping invalid auction: " + errorDetails(e)
+                );
             }
         }
 
+        System.out.println("Blocked matches: " + blocked);
         System.out.println("Matches: " + matches);
         System.out.println("New notifications: " + newlySent);
     }
 
-    public static boolean matchesAnyRule(Riven riven, List<WatchRule> rules) {
+    public static boolean matchesAnyRule(
+            Riven riven,
+            List<WatchRule> rules
+    ) {
         for (WatchRule rule : rules) {
             if (rule.matches(riven)) {
                 return true;
