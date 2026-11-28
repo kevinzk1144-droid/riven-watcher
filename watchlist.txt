@@ -1,3 +1,4 @@
-dread
-boar
-ax_52
+# weapon,max price,required positive attributes
+boar,500,multishot critical_damage
+ax_52,300,toxin_damage
+dread,1000,

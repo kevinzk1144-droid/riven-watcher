@@ -42,13 +42,13 @@ public class RivenWatcher {
 
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                Set<String> watchlist = readWatchlist();
+                List<WatchRule> rules = readWatchlist();
 
-                if (watchlist.isEmpty()) {
-                    System.out.println("Watchlist is empty.");
+                if (rules.isEmpty()) {
+                    System.out.println("Watchlist has no valid rules.");
                 } else {
-                    System.out.println("Watching: " + watchlist);
-                    checkAuctions(client, webhookUrl, watchlist, sentIds);
+                    System.out.println("Loaded watch rules: " + rules.size());
+                    checkAuctions(client, webhookUrl, rules, sentIds);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -70,25 +70,68 @@ public class RivenWatcher {
         System.out.println("Watcher stopped.");
     }
 
-    public static Set<String> readWatchlist() throws IOException {
+    public static List<WatchRule> readWatchlist() throws IOException {
         List<String> lines = Files.readAllLines(WATCHLIST_PATH);
-        Set<String> watchlist = new HashSet<>();
+        List<WatchRule> rules = new ArrayList<>();
 
-        for (String line : lines) {
-            String weapon = line.trim().toLowerCase(Locale.ROOT);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i).trim();
 
-            if (!weapon.isEmpty() && !weapon.startsWith("#")) {
-                watchlist.add(weapon);
+            if (line.isEmpty() || line.startsWith("#")) {
+                continue;
             }
+
+            // Keep the final empty field for rules without required attributes.
+            String[] parts = line.split(",", -1);
+
+            if (parts.length != 3) {
+                System.out.println("Invalid watchlist line " + (i + 1)
+                        + ": expected weapon,max price,attributes");
+                continue;
+            }
+
+            String weapon = parts[0].trim().toLowerCase(Locale.ROOT);
+            String priceText = parts[1].trim();
+            String attributesText = parts[2].trim().toLowerCase(Locale.ROOT);
+
+            if (weapon.isEmpty()) {
+                System.out.println("Invalid watchlist line " + (i + 1)
+                        + ": weapon is empty");
+                continue;
+            }
+
+            int maxPrice;
+
+            try {
+                maxPrice = Integer.parseInt(priceText);
+
+                if (maxPrice < 0) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid watchlist line " + (i + 1)
+                        + ": max price must be a non-negative integer");
+                continue;
+            }
+
+            Set<String> requiredAttributes = new HashSet<>();
+
+            if (!attributesText.isEmpty()) {
+                for (String attribute : attributesText.split("\\s+")) {
+                    requiredAttributes.add(attribute);
+                }
+            }
+
+            rules.add(new WatchRule(weapon, maxPrice, requiredAttributes));
         }
 
-        return watchlist;
+        return rules;
     }
 
     public static void checkAuctions(
             HttpClient client,
             String webhookUrl,
-            Set<String> watchlist,
+            List<WatchRule> rules,
             Set<String> sentIds
     ) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
@@ -128,33 +171,30 @@ public class RivenWatcher {
                     continue;
                 }
 
-                String weapon = item.get("weapon_url_name").getAsString();
+                Riven riven = parseRiven(auction, item);
 
-                if (!watchlist.contains(weapon.toLowerCase(Locale.ROOT))) {
+                if (!matchesAnyRule(riven, rules)) {
                     continue;
                 }
 
                 matches++;
 
-                String id = auction.get("id").getAsString();
-
-                if (sentIds.contains(id)) {
+                if (sentIds.contains(riven.id)) {
                     continue;
                 }
 
-                Riven riven = parseRiven(auction, item);
-
                 try {
                     if (sendDiscordMessage(client, webhookUrl, riven)) {
-                        sentIds.add(id);
+                        sentIds.add(riven.id);
                         newlySent++;
-                        System.out.println("Discord notification sent: " + id);
+                        System.out.println("Discord notification sent: " + riven.id);
                     } else {
-                        System.out.println("Discord notification failed: " + id);
+                        System.out.println("Discord notification failed: " + riven.id);
                     }
                 } catch (IOException e) {
                     System.out.println(
-                            "Discord request failed for " + id + ": " + e.getMessage()
+                            "Discord request failed for " + riven.id
+                                    + ": " + e.getMessage()
                     );
                 }
 
@@ -165,6 +205,16 @@ public class RivenWatcher {
 
         System.out.println("Matches: " + matches);
         System.out.println("New notifications: " + newlySent);
+    }
+
+    public static boolean matchesAnyRule(Riven riven, List<WatchRule> rules) {
+        for (WatchRule rule : rules) {
+            if (rule.matches(riven)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static Riven parseRiven(JsonObject auction, JsonObject item) {
@@ -184,12 +234,15 @@ public class RivenWatcher {
             price = auction.get("buyout_price").getAsInt();
         }
 
-        ArrayList<String> attributeDescriptions = new ArrayList<>();
+        List<String> attributeDescriptions = new ArrayList<>();
+        Set<String> positiveAttributes = new HashSet<>();
 
         for (JsonElement attributeElement : attributes) {
             JsonObject attribute = attributeElement.getAsJsonObject();
 
-            String attributeName = attribute.get("url_name").getAsString();
+            String attributeName = attribute.get("url_name")
+                    .getAsString()
+                    .toLowerCase(Locale.ROOT);
             double value = attribute.get("value").getAsDouble();
             boolean positive = attribute.get("positive").getAsBoolean();
 
@@ -197,6 +250,10 @@ public class RivenWatcher {
                     + attributeName + ": " + value;
 
             attributeDescriptions.add(description);
+
+            if (positive) {
+                positiveAttributes.add(attributeName);
+            }
         }
 
         return new Riven(
@@ -206,7 +263,8 @@ public class RivenWatcher {
                 price,
                 seller,
                 status,
-                attributeDescriptions
+                attributeDescriptions,
+                positiveAttributes
         );
     }
 
@@ -239,6 +297,29 @@ public class RivenWatcher {
     }
 }
 
+class WatchRule {
+    String weapon;
+    int maxPrice;
+    Set<String> requiredAttributes;
+
+    public WatchRule(
+            String weapon,
+            int maxPrice,
+            Set<String> requiredAttributes
+    ) {
+        this.weapon = weapon;
+        this.maxPrice = maxPrice;
+        this.requiredAttributes = requiredAttributes;
+    }
+
+    public boolean matches(Riven riven) {
+        return weapon.equalsIgnoreCase(riven.weapon)
+                && riven.price != null
+                && riven.price <= maxPrice
+                && riven.positiveAttributes.containsAll(requiredAttributes);
+    }
+}
+
 class Riven {
     String id;
     String weapon;
@@ -246,7 +327,8 @@ class Riven {
     Integer price;
     String seller;
     String status;
-    ArrayList<String> attributes;
+    List<String> attributes;
+    Set<String> positiveAttributes;
 
     public Riven(
             String id,
@@ -255,7 +337,8 @@ class Riven {
             Integer price,
             String seller,
             String status,
-            ArrayList<String> attributes
+            List<String> attributes,
+            Set<String> positiveAttributes
     ) {
         this.id = id;
         this.weapon = weapon;
@@ -264,6 +347,7 @@ class Riven {
         this.seller = seller;
         this.status = status;
         this.attributes = attributes;
+        this.positiveAttributes = positiveAttributes;
     }
 
     @Override
