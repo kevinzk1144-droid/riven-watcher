@@ -5,20 +5,22 @@ A Java application that monitors recent Warframe Market Riven auctions and sends
 ## The Problem
 
 Warframe's trading channels have so many listings that it is hard to filter
-and compare offers. The biggest problem for me is that I often miss the
-Rivens I want: by the time I find a good one by searching manually, someone
-else has already bought it.
+and compare offers. I often miss the Rivens I want because someone else
+buys them before I find them.
 
-Riven Watcher checks Warframe Market for Riven mods that match my watchlist
-and sends them to Discord, so I can find listings without searching by hand.
+Riven Watcher checks Warframe Market for Riven listings that match my
+criteria and sends them to Discord, so I can find listings without searching
+by hand.
 
 ## How It Works
 
-1. Read weapon names from `watchlist.txt`.
+1. Read weapon, maximum price, and required positive attributes from
+   `watchlist.txt`.
 2. Request recent auctions from the Warframe Market API.
-3. Select Riven listings whose weapon names match the watchlist.
-4. Send each match to a Discord channel through a webhook.
-5. Remember successfully sent auction IDs while the program is running.
+3. Select Rivens that match at least one watchlist rule.
+4. Send each new match to a Discord channel through a webhook.
+5. Save successfully notified auction IDs in `seen_ids.txt` to avoid sending
+   them again, including after a restart.
 6. Wait 60 seconds and check again.
 
 The watchlist is reread on each check, so it can be changed while the program
@@ -32,7 +34,7 @@ is running.
 - **Libraries:** Gson and Java's built-in `java.net.http.HttpClient`
 - **Data source:** Warframe Market API (`/v1/auctions`)
 - **Notifications:** Discord webhook
-- **Storage:** A plain-text watchlist file; sent auction IDs are kept in memory
+- **Storage:** Plain-text files for the watchlist and notified auction IDs
 
 ## Setup and Run
 
@@ -50,15 +52,12 @@ git --version
 
 ### 2. Clone the repository
 
-Replace `YOUR_REPOSITORY_URL` with this repository's URL:
-
 ```powershell
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/kevinzk1144-droid/riven-watcher.git
 cd riven-watcher
 ```
 
-The project requires Gson at `lib\gson.jar`. Make sure that file is present
-after cloning.
+Gson is included at `lib\gson.jar`.
 
 ### 3. Create a Discord webhook
 
@@ -76,18 +75,30 @@ Replace `YOUR_WEBHOOK_URL` with your actual URL. Keep it private and do not
 commit it to the repository. The variable lasts for the current PowerShell
 session.
 
-### 4. Create the watchlist
+### 4. Configure the watchlist
 
-Create or edit `watchlist.txt` in the project root. Enter one weapon's
-Warframe Market URL name per line. For example:
+Edit `watchlist.txt` in the project root. Each rule has this format:
 
 ```text
-boar
-ax_52
-dread
+weapon,max price,required positive attributes
 ```
 
-Empty lines and lines beginning with `#` are ignored.
+Example:
+
+```text
+# weapon,max price,required positive attributes
+boar,500,multishot critical_damage
+ax_52,300,toxin_damage
+dread,1000,
+```
+
+- Use the weapon and attribute URL names returned by Warframe Market.
+- The maximum price must be a non-negative whole number.
+- Separate required attributes with spaces. Every listed attribute must be a
+  positive attribute on the Riven.
+- Keep the final comma when no attributes are required.
+- A listing without a buyout price does not match.
+- Empty lines and lines beginning with `#` are ignored.
 
 ### 5. Compile and run
 
@@ -102,50 +113,60 @@ Leave the program running to continue checking. Press `Ctrl+C` to stop it.
 
 ## Example Output
 
-With the example watchlist, console output may look like this:
+With a configured watchlist, console output may look like this:
 
 ```text
+Loaded seen IDs: 0
 Watcher started. Press Ctrl+C to stop.
-Watching: [boar, ax_52, dread]
+Loaded watch rules: 3
 Auction status: 200
 Number of auctions: 100
-Discord notification sent: 6b0a401887ad1a053218d961
-Matches: 5
+Discord notification sent: 6b0a46b287ad1a0539be4ea4
+Matches: 1
 New notifications: 1
 Waiting 60 seconds...
 ```
 
-A matching Discord notification includes the auction ID, weapon, Riven name,
-price, seller, seller status, and attributes. Listings and counts change over
-time.
+A Discord notification includes the auction ID, weapon, Riven name, price,
+seller, seller status, and attributes. Listings and counts change over time,
+so a check may find no matches.
+
+## Tests
+
+Compile and run the filter checks:
+
+```powershell
+javac -cp "lib\gson.jar" -d out src\RivenWatcher.java src\FilterTest.java
+java -cp "out;lib\gson.jar" FilterTest
+```
+
+The checks cover matching rules, the maximum-price boundary, missing
+attributes, a different weapon, and a missing buyout price.
 
 ## Roadmap
 
 - [x] Request auction data from Warframe Market
 - [x] Parse and display Riven listings
-- [x] Read a watchlist and filter by weapon name
+- [x] Filter by weapon, maximum price, and required positive attributes
 - [x] Send matching listings to Discord
-- [x] Check repeatedly and skip already-sent IDs during a run
+- [x] Check repeatedly and persist successfully notified IDs
 - [x] Add basic error handling
-- [ ] Test error cases and document the results
-- [ ] Save sent IDs so they survive a program restart
-- [ ] Filter by maximum price and required stats
-- [ ] Add unit tests for filtering and deduplication
+- [ ] Add a seller blacklist and whitelist
+- [ ] Add unit tests for deduplication
 - [ ] Add a “cheapness” score compared with the market average
 - [ ] Track price history and export it to CSV
-- [ ] Add a seller blacklist and whitelist
 - [ ] Add Discord commands to change filters
 - [ ] Add saved filter preset profiles
 
 ## Current Limitations
 
-- Sent IDs are stored in memory. Restarting the program may cause the same
-  listings to be sent again.
 - Each check examines only the auctions returned by the API; 100 were returned
   during testing.
 - The program waits 60 seconds after each check, so processing time adds to
   the interval.
-- Filtering currently uses weapon names only.
+- If Discord accepts a message but the program stops before its ID is saved,
+  that listing may be sent again after a restart.
+- Invalid watchlist rules are reported and skipped.
 
 ## Demo
 
