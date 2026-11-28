@@ -5,6 +5,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ public class RivenWatcher {
             "https://api.warframe.market/v1/auctions";
 
     private static final Path WATCHLIST_PATH = Path.of("watchlist.txt");
+    private static final Path SEEN_IDS_PATH = Path.of("seen_ids.txt");
 
     public static void main(String[] args) {
         String webhookUrl = System.getenv("DISCORD_WEBHOOK_URL");
@@ -32,11 +34,20 @@ public class RivenWatcher {
             return;
         }
 
+        Set<String> sentIds;
+
+        try {
+            sentIds = readSeenIds();
+        } catch (IOException e) {
+            System.out.println("Could not read seen IDs: " + e.getMessage());
+            return;
+        }
+
+        System.out.println("Loaded seen IDs: " + sentIds.size());
+
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
-
-        Set<String> sentIds = new HashSet<>();
 
         System.out.println("Watcher started. Press Ctrl+C to stop.");
 
@@ -68,6 +79,33 @@ public class RivenWatcher {
         }
 
         System.out.println("Watcher stopped.");
+    }
+
+    public static Set<String> readSeenIds() throws IOException {
+        Set<String> sentIds = new HashSet<>();
+
+        if (!Files.exists(SEEN_IDS_PATH)) {
+            return sentIds;
+        }
+
+        for (String line : Files.readAllLines(SEEN_IDS_PATH)) {
+            String id = line.trim();
+
+            if (!id.isEmpty()) {
+                sentIds.add(id);
+            }
+        }
+
+        return sentIds;
+    }
+
+    public static void saveSeenId(String id) throws IOException {
+        Files.writeString(
+                SEEN_IDS_PATH,
+                id + System.lineSeparator(),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND
+        );
     }
 
     public static List<WatchRule> readWatchlist() throws IOException {
@@ -183,19 +221,37 @@ public class RivenWatcher {
                     continue;
                 }
 
+                boolean sent;
+
                 try {
-                    if (sendDiscordMessage(client, webhookUrl, riven)) {
-                        sentIds.add(riven.id);
-                        newlySent++;
-                        System.out.println("Discord notification sent: " + riven.id);
-                    } else {
-                        System.out.println("Discord notification failed: " + riven.id);
-                    }
+                    sent = sendDiscordMessage(client, webhookUrl, riven);
                 } catch (IOException e) {
                     System.out.println(
                             "Discord request failed for " + riven.id
                                     + ": " + e.getMessage()
                     );
+                    continue;
+                }
+
+                if (sent) {
+                    // Remember it in this run even if saving to disk fails.
+                    sentIds.add(riven.id);
+                    newlySent++;
+                    System.out.println("Discord notification sent: " + riven.id);
+
+                    try {
+                        saveSeenId(riven.id);
+                    } catch (IOException e) {
+                        System.out.println(
+                                "Could not save ID " + riven.id
+                                        + ": " + e.getMessage()
+                        );
+                        System.out.println(
+                                "This listing may be sent again after restart."
+                        );
+                    }
+                } else {
+                    System.out.println("Discord notification failed: " + riven.id);
                 }
 
             } catch (RuntimeException e) {
