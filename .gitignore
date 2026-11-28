@@ -1,2 +1,4 @@
 config.txt
 data/seen_ids.txt
+/seen_ids.txt
+/out/
