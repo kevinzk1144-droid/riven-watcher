@@ -1,67 +1,152 @@
 # Riven Watcher
 
-## Project Goal
+A Java application that monitors recent Warframe Market Riven auctions and sends matching listings to Discord.
+
+## The Problem
+
 Warframe's trading channels have so many listings that it is hard to filter
 and compare offers. The biggest problem for me is that I often miss the
-rivens I want: by the time I find a good one by searching manually, someone
-else has already bought it. Riven Watcher checks warframe.market for new
-riven mods that match my watchlist and pushes them to Discord right away,
-so I get notified in time instead of searching by hand.
+Rivens I want: by the time I find a good one by searching manually, someone
+else has already bought it.
 
-## MVP Scope
-- Poll warframe.market for newly listed rivens
-- Filter by weapon, maximum price, and required stats from a watchlist file
-- Skip rivens that were already pushed
-- Send each match to a Discord channel with riven name, price, seller, and status
+Riven Watcher checks Warframe Market for Riven mods that match my watchlist
+and sends them to Discord, so I can find listings without searching by hand.
 
-## Future Plans
-- "Cheapness" score compared with the market average
-- Price history tracking and CSV export
-- Seller blacklist / whitelist
-- Unit tests for the filter and deduplication logic
-- Discord commands to change filters from chat
-- Saved filter preset profiles
+## How It Works
+
+1. Read weapon names from `watchlist.txt`.
+2. Request recent auctions from the Warframe Market API.
+3. Select Riven listings whose weapon names match the watchlist.
+4. Send each match to a Discord channel through a webhook.
+5. Remember successfully sent auction IDs while the program is running.
+6. Wait 60 seconds and check again.
+
+The watchlist is reread on each check, so it can be changed while the program
+is running.
+
+![Riven Watcher system diagram](docs/diagram.png)
 
 ## Tech Stack
-- **Language:** Java
-- **Libraries:** java.net.http.HttpClient, Gson
-- **Data Source:** warframe.market public API (`/v1/auctions`)
+
+- **Language:** Java 11 or later
+- **Libraries:** Gson and Java's built-in `java.net.http.HttpClient`
+- **Data source:** Warframe Market API (`/v1/auctions`)
 - **Notifications:** Discord webhook
-- **Storage:** plain text files (watchlist, processed IDs)
+- **Storage:** A plain-text watchlist file; sent auction IDs are kept in memory
 
-## How to Run (planned)
-1. Create a webhook in your Discord channel:
-   *Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL*
-2. Create a file named `config.txt` in the project root and paste the webhook URL
-   into it. This file is listed in `.gitignore` and is never committed.
-3. Add the rivens you want to `data/watchlist.txt`, one per line, in the format
-   `weapon, max price, required stats`. For example:
-   ```
-   rubico, 300, critical_chance critical_damage
-   soma, 150, multishot
-   cedo, 500, status_chance
-   ```
-   - **weapon**: the weapon's name on warframe.market, in lowercase
-   - **max price**: the highest buyout price in platinum you are willing to pay
-   - **required stats**: stats the riven must have, separated by spaces
-4. Compile and run from the project root:
-   ```bash
-   javac -cp lib/gson.jar -d out src/*.java
-   java -cp out:lib/gson.jar RivenWatcher
-   ```
-5. Leave it running. Matching rivens will appear in your Discord channel.
+## Setup and Run
 
-## Project Structure
+The commands below are for Windows PowerShell.
+
+### 1. Install Java and Git
+
+Install a JDK version 11 or later and Git. Check the installations:
+
+```powershell
+java -version
+javac -version
+git --version
 ```
-riven-watcher/
-├── README.md
-├── .gitignore          # keeps config.txt and seen_ids.txt out of the repo
-├── src/                # Java source code
-├── tests/              # tests
-├── data/
-│   └── watchlist.txt   # rivens to watch for
-└── docs/
-    ├── eisenhower.pdf  # Eisenhower matrix
-    ├── diagram.png     # system diagram
-    └── diagram.drawio  # diagram source file
+
+### 2. Clone the repository
+
+Replace `YOUR_REPOSITORY_URL` with this repository's URL:
+
+```powershell
+git clone YOUR_REPOSITORY_URL
+cd riven-watcher
 ```
+
+The project requires Gson at `lib\gson.jar`. Make sure that file is present
+after cloning.
+
+### 3. Create a Discord webhook
+
+In Discord, open the settings for the channel where you want notifications:
+
+**Integrations → Webhooks → New Webhook → Copy Webhook URL**
+
+Set the URL as an environment variable in PowerShell:
+
+```powershell
+$env:DISCORD_WEBHOOK_URL = 'YOUR_WEBHOOK_URL'
+```
+
+Replace `YOUR_WEBHOOK_URL` with your actual URL. Keep it private and do not
+commit it to the repository. The variable lasts for the current PowerShell
+session.
+
+### 4. Create the watchlist
+
+Create or edit `watchlist.txt` in the project root. Enter one weapon's
+Warframe Market URL name per line. For example:
+
+```text
+boar
+ax_52
+dread
+```
+
+Empty lines and lines beginning with `#` are ignored.
+
+### 5. Compile and run
+
+From the project root:
+
+```powershell
+javac -cp "lib\gson.jar" -d out src\RivenWatcher.java
+java -cp "out;lib\gson.jar" RivenWatcher
+```
+
+Leave the program running to continue checking. Press `Ctrl+C` to stop it.
+
+## Example Output
+
+With the example watchlist, console output may look like this:
+
+```text
+Watcher started. Press Ctrl+C to stop.
+Watching: [boar, ax_52, dread]
+Auction status: 200
+Number of auctions: 100
+Discord notification sent: 6b0a401887ad1a053218d961
+Matches: 5
+New notifications: 1
+Waiting 60 seconds...
+```
+
+A matching Discord notification includes the auction ID, weapon, Riven name,
+price, seller, seller status, and attributes. Listings and counts change over
+time.
+
+## Roadmap
+
+- [x] Request auction data from Warframe Market
+- [x] Parse and display Riven listings
+- [x] Read a watchlist and filter by weapon name
+- [x] Send matching listings to Discord
+- [x] Check repeatedly and skip already-sent IDs during a run
+- [x] Add basic error handling
+- [ ] Test error cases and document the results
+- [ ] Save sent IDs so they survive a program restart
+- [ ] Filter by maximum price and required stats
+- [ ] Add unit tests for filtering and deduplication
+- [ ] Add a “cheapness” score compared with the market average
+- [ ] Track price history and export it to CSV
+- [ ] Add a seller blacklist and whitelist
+- [ ] Add Discord commands to change filters
+- [ ] Add saved filter preset profiles
+
+## Current Limitations
+
+- Sent IDs are stored in memory. Restarting the program may cause the same
+  listings to be sent again.
+- Each check examines only the auctions returned by the API; 100 were returned
+  during testing.
+- The program waits 60 seconds after each check, so processing time adds to
+  the interval.
+- Filtering currently uses weapon names only.
+
+## Demo
+
+[Video walkthrough](YOUR_VIDEO_URL)
