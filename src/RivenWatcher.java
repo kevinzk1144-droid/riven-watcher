@@ -4,6 +4,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
@@ -39,7 +40,7 @@ public class RivenWatcher {
         try {
             sentIds = readSeenIds();
         } catch (IOException e) {
-            System.out.println("Could not read seen IDs: " + e.getMessage());
+            System.out.println("Could not read seen IDs: " + errorDetails(e));
             return;
         }
 
@@ -64,8 +65,12 @@ public class RivenWatcher {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
+            } catch (NoSuchFileException e) {
+                System.out.println("Required file not found: " + e.getFile());
+            } catch (IOException e) {
+                System.out.println("Network or file error: " + errorDetails(e));
             } catch (Exception e) {
-                System.out.println("Check failed: " + e.getMessage());
+                System.out.println("Check failed: " + errorDetails(e));
             }
 
             System.out.println("Waiting 60 seconds...");
@@ -79,6 +84,16 @@ public class RivenWatcher {
         }
 
         System.out.println("Watcher stopped.");
+    }
+
+    private static String errorDetails(Exception e) {
+        String message = e.getMessage();
+
+        if (message == null || message.isBlank()) {
+            return e.getClass().getSimpleName();
+        }
+
+        return e.getClass().getSimpleName() + " - " + message;
     }
 
     public static Set<String> readSeenIds() throws IOException {
@@ -228,7 +243,7 @@ public class RivenWatcher {
                 } catch (IOException e) {
                     System.out.println(
                             "Discord request failed for " + riven.id
-                                    + ": " + e.getMessage()
+                                    + ": " + errorDetails(e)
                     );
                     continue;
                 }
@@ -244,7 +259,7 @@ public class RivenWatcher {
                     } catch (IOException e) {
                         System.out.println(
                                 "Could not save ID " + riven.id
-                                        + ": " + e.getMessage()
+                                        + ": " + errorDetails(e)
                         );
                         System.out.println(
                                 "This listing may be sent again after restart."
@@ -255,7 +270,7 @@ public class RivenWatcher {
                 }
 
             } catch (RuntimeException e) {
-                System.out.println("Skipping invalid auction: " + e.getMessage());
+                System.out.println("Skipping invalid auction: " + errorDetails(e));
             }
         }
 
