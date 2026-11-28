@@ -1,0 +1,2 @@
+# One blocked seller name per line.
+# ExampleSeller
