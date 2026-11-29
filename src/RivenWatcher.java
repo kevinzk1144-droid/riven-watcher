@@ -22,6 +22,8 @@ import com.google.gson.JsonParser;
 public class RivenWatcher {
 
     private static final String AUCTIONS_URL = "https://api.warframe.market/v1/auctions";
+    // Maximum number of auctions to examine per check.
+    private static final int AUCTION_LIMIT = 100;
     private static final Path WATCHLIST_PATH = Path.of("watchlist.txt");
     private static final Path SEEN_IDS_PATH = Path.of("seen_ids.txt");
 
@@ -183,7 +185,7 @@ public class RivenWatcher {
             List<WatchRule> rules, Set<String> sentIds, Set<String> blacklist)
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(AUCTIONS_URL))
+                .uri(URI.create(AUCTIONS_URL + "?limit=" + AUCTION_LIMIT))
                 .timeout(Duration.ofSeconds(20))
                 .GET()
                 .build();
@@ -208,9 +210,13 @@ public class RivenWatcher {
         int newlySent = 0;
         int blocked = 0;
 
-        for (JsonElement element : auctions) {
+        // The API ignored the limit parameter during testing (it always sent
+        // 100 auctions), so the limit is also enforced here.
+        int auctionsToCheck = Math.min(auctions.size(), AUCTION_LIMIT);
+
+        for (int i = 0; i < auctionsToCheck; i++) {
             try {
-                JsonObject auction = element.getAsJsonObject();
+                JsonObject auction = auctions.get(i).getAsJsonObject();
                 JsonObject item = auction.getAsJsonObject("item");
 
                 // The endpoint also returns non-riven auctions.
@@ -351,6 +357,10 @@ public class RivenWatcher {
 }
 
 class WatchRule {
+    // A rule with this weapon matches any weapon. Each response only holds
+    // the newest 100 auctions, so a rule for one weapon rarely matches.
+    static final String ANY_WEAPON = "*";
+
     String weapon;
     int maxPrice;
     Set<String> requiredAttributes;
@@ -362,7 +372,7 @@ class WatchRule {
     }
 
     public boolean matches(Riven riven) {
-        return this.weapon.equalsIgnoreCase(riven.weapon)
+        return (weapon.equals(ANY_WEAPON) || weapon.equalsIgnoreCase(riven.weapon))
                 && riven.price != null
                 && riven.price <= maxPrice
                 && riven.positiveAttributes.containsAll(requiredAttributes);

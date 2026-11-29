@@ -99,15 +99,30 @@ For example:
 boar,500,multishot critical_damage
 ax_52,300,toxin_damage
 dread,1000,
+# "*" matches any weapon. This broad rule keeps matches coming in.
+*,300,multishot
 ```
 
 - Use Warframe Market weapon and attribute URL names.
+- Use `*` as the weapon to match any weapon. Each check only sees the 100
+  newest auctions across all weapons, so a rule for a single weapon often
+  shows `Matches: 0` for a long time. The included `*,300,multishot` rule
+  matched a handful of listings per check during testing; raise the price
+  or remove the attribute for more matches, or delete the line to watch
+  only specific weapons.
 - The maximum price must be a non-negative whole number.
 - Separate required attributes with spaces. Every listed attribute must be
   a positive attribute on the Riven.
 - Keep the final comma if no attributes are required.
 - Listings without a buyout price do not match.
 - Blank lines and lines beginning with `#` are ignored.
+
+A listing is only sent once. To see the same listings again (for example
+before a demo), stop the program and delete `seen_ids.txt`:
+
+```powershell
+Remove-Item seen_ids.txt
+```
 
 ### 5. Configure the seller blacklist
 
@@ -152,8 +167,105 @@ Waiting 60 seconds...
 ```
 
 A Discord notification for an unblocked match includes the auction ID,
-weapon, Riven name, price, seller, seller status, and attributes. Listings
-and counts change over time.
+weapon, Riven name, price, seller, seller status, and attributes. With the
+watchlist rule `boar,500,multishot critical_damage`, a matching listing is
+posted to the channel like this:
+
+```text
+------------------------------
+ID: 65f2a1c4e8b7d90012ab34cd
+Weapon: boar
+Riven name: crita-satitis
+Price: 350
+Seller: ExampleTenno
+Seller status: ingame
+Attributes:
+  [positive] multishot: 87.3
+  [positive] critical_damage: 102.5
+  [positive] toxin_damage: 76.1
+  [negative] zoom: -41.2
+```
+
+To post that message, the program sends an HTTP POST to the webhook URL
+with the header `Content-Type: application/json` and the text in a single
+`content` field. The request body for the message above is:
+
+```json
+{"content":"------------------------------\nID: 65f2a1c4e8b7d90012ab34cd\nWeapon: boar\nRiven name: crita-satitis\nPrice: 350\nSeller: ExampleTenno\nSeller status: ingame\nAttributes:\n  [positive] multishot: 87.3\n  [positive] critical_damage: 102.5\n  [positive] toxin_damage: 76.1\n  [negative] zoom: -41.2\n"}
+```
+
+Discord answers `204 No Content` when it accepts the message.
+
+The ID, seller, and values above are illustrative. Listings and counts
+change over time.
+
+### Warframe Market request and response
+
+Each check sends one HTTP GET request. A GET has no JSON body, so the whole
+request is the URL:
+
+```text
+GET https://api.warframe.market/v1/auctions?limit=100
+```
+
+The `limit` query parameter comes from the `AUCTION_LIMIT` constant in
+`src/RivenWatcher.java` (100 by default). During testing the endpoint did
+not honor it: `?limit=5`, `?limit=100`, and `?limit=200` all returned the
+100 most recent auctions. The program therefore also enforces the limit
+itself and examines at most `AUCTION_LIMIT` auctions from each response.
+
+The response is a JSON object with the auctions in `payload.auctions`. A
+shortened sample with one auction (the real array has 100 entries, and the
+IDs and seller here are illustrative):
+
+```json
+{
+  "payload": {
+    "auctions": [
+      {
+        "id": "65f2a1c4e8b7d90012ab34cd",
+        "buyout_price": 350,
+        "starting_price": 350,
+        "top_bid": null,
+        "platform": "pc",
+        "closed": false,
+        "visible": true,
+        "is_direct_sell": true,
+        "created": "2026-11-29T04:59:58.000+00:00",
+        "updated": "2026-11-29T04:59:58.000+00:00",
+        "owner": {
+          "id": "5d1e7b3a9c4f2a0011de56ef",
+          "ingame_name": "ExampleTenno",
+          "status": "ingame",
+          "reputation": 5,
+          "platform": "pc",
+          "region": "en"
+        },
+        "item": {
+          "type": "riven",
+          "weapon_url_name": "boar",
+          "name": "crita-satitis",
+          "mod_rank": 0,
+          "mastery_level": 12,
+          "re_rolls": 0,
+          "polarity": "vazarin",
+          "attributes": [
+            { "value": 87.3, "positive": true, "url_name": "multishot" },
+            { "value": 102.5, "positive": true, "url_name": "critical_damage" },
+            { "value": 76.1, "positive": true, "url_name": "toxin_damage" },
+            { "value": -41.2, "positive": false, "url_name": "zoom" }
+          ]
+        }
+      }
+    ]
+  }
+}
+```
+
+The program reads `id`, `buyout_price`, `owner.ingame_name`, `owner.status`,
+`item.type`, `item.weapon_url_name`, `item.name`, and `item.attributes`.
+Auctions whose `item.type` is not `riven` (for example `lich` or `sister`)
+are skipped, and `buyout_price` is `null` for auctions without a buyout.
 
 ## Tests
 
@@ -183,8 +295,9 @@ java -cp "out;lib\gson.jar" SellerBlacklistTest
 
 ## Current Limitations
 
-- Each check examines only the auctions returned by the API; 100 were returned
-  during testing.
+- Each check examines at most `AUCTION_LIMIT` (100) auctions. The API returned
+  100 per request during testing regardless of the `limit` parameter, so
+  raising the constant above 100 does not fetch more.
 - The program waits 60 seconds after each check, so processing time adds to
   the interval.
 - If Discord accepts a message but the program stops before its ID is saved,

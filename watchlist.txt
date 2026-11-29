@@ -2,3 +2,5 @@
 boar,500,multishot critical_damage
 ax_52,300,toxin_damage
 dread,1000,
+# "*" matches any weapon. This broad rule keeps matches coming in.
+*,300,multishot

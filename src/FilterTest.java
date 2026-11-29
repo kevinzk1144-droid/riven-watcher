@@ -35,6 +35,20 @@ public class FilterTest {
                 rule.matches(makeRiven("boar", null, "multishot", "critical_damage")),
                 false);
 
+        WatchRule anyWeapon = new WatchRule("*", 500, required);
+
+        check("Any-weapon rule matches a different weapon",
+                anyWeapon.matches(makeRiven("dread", 400, "multishot", "critical_damage")),
+                true);
+
+        check("Any-weapon rule still checks price",
+                anyWeapon.matches(makeRiven("dread", 501, "multishot", "critical_damage")),
+                false);
+
+        check("Any-weapon rule still checks attributes",
+                anyWeapon.matches(makeRiven("dread", 400, "multishot")),
+                false);
+
         System.out.println("All filter tests passed.");
     }
 
