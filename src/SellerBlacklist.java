@@ -2,7 +2,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 
 public class SellerBlacklist {
@@ -18,10 +17,10 @@ public class SellerBlacklist {
         }
 
         for (String line : Files.readAllLines(BLACKLIST_PATH)) {
-            String seller = line.trim().toLowerCase(Locale.ROOT);
+            String sellerLower = line.trim().toLowerCase();
 
-            if (!seller.isEmpty() && !seller.startsWith("#")) {
-                sellers.add(seller);
+            if (!sellerLower.isEmpty() && !sellerLower.startsWith("#")) {
+                sellers.add(sellerLower);
             }
         }
 
@@ -29,6 +28,7 @@ public class SellerBlacklist {
     }
 
     public static boolean contains(Set<String> blacklist, String seller) {
-        return blacklist.contains(seller.trim().toLowerCase(Locale.ROOT));
+        String sellerLower = seller.trim().toLowerCase();
+        return blacklist.contains(sellerLower);
     }
 }

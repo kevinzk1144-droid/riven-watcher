@@ -10,21 +10,29 @@ watchlist and sends matching listings to Discord.
 
 ## How It Works
 
-1. Read weapon names, maximum prices, and required positive attributes from
-   `watchlist.txt`.
-2. Read blocked seller names from `seller-blacklist.txt`.
-3. Request recent auctions from the Warframe Market API.
-4. Filter the listings using the watchlist and seller blacklist.
-5. Skip auction IDs already stored in `seen_ids.txt`.
-6. Send new matches to Discord and save successfully sent IDs.
-7. Wait 60 seconds before checking again.
+At startup, the program loads the Discord webhook URL from the
+`DISCORD_WEBHOOK_URL` environment variable and the already-notified auction
+IDs from `seen_ids.txt`. If the variable is not set, the program prints an
+error and exits. It then repeats the following polling loop:
+
+1. **Poller:** Send an HTTP GET request to the Warframe Market
+   `/v1/auctions` endpoint and parse the Riven auctions from the JSON
+   response. If the API returns an error or times out, log it and skip this
+   round.
+2. **Filter:** Read weapon names, maximum prices, and required positive
+   attributes from `watchlist.txt` and blocked seller names from
+   `seller-blacklist.txt`, then discard listings that do not match.
+3. **Deduplication:** Drop auction IDs already stored in `seen_ids.txt`.
+4. **Notifier:** Send each new match to the Discord channel with an HTTP
+   POST to the webhook, and append successfully sent IDs to `seen_ids.txt`.
+5. **Wait:** Wait 60 seconds, then poll again until the user presses
+   `Ctrl+C`.
 
 The watchlist and blacklist are reread on each check.
 
 ![Riven Watcher system diagram](docs/diagram.png)
 
-> The diagram shows `config.txt`, but the program reads the webhook URL
-> from the `DISCORD_WEBHOOK_URL` environment variable.
+> The editable source of the diagram is `docs/diagram.drawio`.
 
 ## Tech Stack
 
@@ -32,6 +40,8 @@ The watchlist and blacklist are reread on each check.
 - **Libraries:** Gson and Java's built-in `java.net.http.HttpClient`
 - **Data source:** Warframe Market API (`/v1/auctions`)
 - **Notifications:** Discord webhook
+- **Configuration:** `DISCORD_WEBHOOK_URL` environment variable for the
+  webhook URL
 - **Storage:** Plain-text watchlist, seller blacklist, and notified-ID files
 
 ## Setup and Run
@@ -71,6 +81,8 @@ $env:DISCORD_WEBHOOK_URL = 'YOUR_WEBHOOK_URL'
 
 Replace `YOUR_WEBHOOK_URL` with your actual URL. Keep it private and do not
 commit it to the repository. You must set it again in a new terminal session.
+If the variable is not set, the program prints
+`Error: DISCORD_WEBHOOK_URL is not set.` and exits.
 
 ### 4. Configure the watchlist
 

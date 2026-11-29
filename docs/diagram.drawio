@@ -25,7 +25,23 @@
           <mxGeometry height="60" width="120" x="160" y="195" as="geometry" />
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-3" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="&lt;b&gt;watchlist.txt&lt;/b&gt;&lt;br&gt;weapon, max price, stats" vertex="1">
-          <mxGeometry height="60" width="150" x="160" y="300" as="geometry" />
+          <mxGeometry height="50" width="150" x="160" y="265" as="geometry" />
+        </mxCell>
+        <mxCell id="blacklist-note-1" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="&lt;b&gt;seller-blacklist.txt&lt;/b&gt;&lt;br&gt;blocked seller names" vertex="1">
+          <mxGeometry height="50" width="150" x="160" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="blacklist-edge-1" edge="1" parent="1" source="blacklist-note-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="325" y="360" />
+              <mxPoint x="325" y="347.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="blacklist-label-1" connectable="0" parent="blacklist-edge-1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;" value="blocked seller names" vertex="1">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-16" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-7">
           <mxGeometry relative="1" as="geometry" />
@@ -46,8 +62,8 @@
             <mxPoint x="18" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="hpxVRxoR-nbWQvJRw3YO-5" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="&lt;b&gt;config.txt&lt;/b&gt;&lt;br&gt;webhook URL (git-ignored)" vertex="1">
-          <mxGeometry height="60" width="150" x="160" y="600" as="geometry" />
+        <mxCell id="hpxVRxoR-nbWQvJRw3YO-5" parent="1" style="shape=note;size=12;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=11;fontColor=#000002;" value="&lt;font style=&quot;font-size: 12px;&quot;&gt;load webhook URL from&amp;nbsp;&lt;/font&gt;&lt;div&gt;&lt;span style=&quot;text-align: start; white-space: break-spaces; background-color: rgba(129, 139, 152, 0.12);&quot;&gt;&lt;font style=&quot;font-size: 11px;&quot; face=&quot;Helvetica&quot;&gt;&lt;b&gt;DISCORD_WEBHOOK_URL&lt;/b&gt; environment variable&lt;/font&gt;&lt;/span&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="70" width="150" x="160" y="600" as="geometry" />
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-18" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;" value="">
           <mxGeometry relative="1" as="geometry">
@@ -68,7 +84,7 @@
             <mxPoint x="28" y="1" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="hpxVRxoR-nbWQvJRw3YO-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#A9C4EB;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Filter&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;check watchlist rules&lt;/font&gt;" vertex="1">
+        <mxCell id="hpxVRxoR-nbWQvJRw3YO-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#A9C4EB;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Filter&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;check watchlist + blacklist&lt;/font&gt;" vertex="1">
           <mxGeometry height="50" width="149" x="473" y="310" as="geometry" />
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-19" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-8" value="">
@@ -136,21 +152,29 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="hpxVRxoR-nbWQvJRw3YO-37" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.415;entryY=-0.008;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-10">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="hpxVRxoR-nbWQvJRw3YO-60" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;defaultLabelBackgroundColor=page;entryX=0.847;entryY=0.45;entryDx=0;entryDy=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="540" y="220" />
+              <mxPoint x="838" y="220" />
+            </Array>
+            <mxPoint x="540" y="233.2" as="sourcePoint" />
+            <mxPoint x="838" y="369.9723342939481" as="targetPoint" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="hpxVRxoR-nbWQvJRw3YO-59" connectable="0" parent="hpxVRxoR-nbWQvJRw3YO-37" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;" value="API errors/timeout&lt;div&gt;log it, skip this round&lt;/div&gt;" vertex="1">
-          <mxGeometry relative="1" x="-0.7126" y="1" as="geometry">
-            <mxPoint x="38" y="-9" as="offset" />
+        <mxCell id="hpxVRxoR-nbWQvJRw3YO-61" connectable="0" parent="hpxVRxoR-nbWQvJRw3YO-60" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;" value="API errors/timeout&lt;div&gt;log it, skip this round&lt;/div&gt;" vertex="1">
+          <mxGeometry relative="1" x="-0.3457" y="1" as="geometry">
+            <mxPoint x="32" y="1" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#A9C4EB;strokeColor=#6c8ebf;fontSize=12;" value="&lt;b&gt;Poller&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;fetch auctions&lt;/font&gt;" vertex="1">
           <mxGeometry height="50" width="149" x="473" y="195" as="geometry" />
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-39" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;exitX=0.5;exitY=0;exitDx=0;exitDy=0;">
-          <mxGeometry relative="1" x="-0.8137" as="geometry">
+          <mxGeometry relative="1" x="-0.8125" as="geometry">
             <Array as="points">
-              <mxPoint x="840" y="144" />
+              <mxPoint x="860" y="370" />
+              <mxPoint x="860" y="144" />
               <mxPoint x="580" y="144" />
             </Array>
             <mxPoint x="840" y="364" as="sourcePoint" />
@@ -158,7 +182,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-40" connectable="0" parent="hpxVRxoR-nbWQvJRw3YO-39" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;" value="Repeat (Poll again)" vertex="1">
-          <mxGeometry relative="1" x="0.4053" as="geometry">
+          <mxGeometry relative="1" x="0.4479" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
@@ -171,7 +195,7 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fontColor=#FFB366;fillColor=#D5E8D4;" value="&lt;b&gt;Wait 60 Seconds&lt;/b&gt;" vertex="1">
-          <mxGeometry height="60" width="120" x="780" y="360" as="geometry" />
+          <mxGeometry height="60" width="120" x="780" y="370" as="geometry" />
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-11" parent="1" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;fillColor=#F5F5F5;" value="&lt;b&gt;End&lt;/b&gt;&lt;div&gt;User stops program&lt;/div&gt;" vertex="1">
           <mxGeometry height="60" width="140" x="950" y="290" as="geometry" />
@@ -179,12 +203,17 @@
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;fillColor=#FFB366;" value="&lt;b style=&quot;color: rgb(224, 69, 123);&quot;&gt;Discord channel&lt;/b&gt;&lt;br style=&quot;color: rgb(224, 69, 123);&quot;&gt;&lt;span style=&quot;color: rgb(224, 69, 123);&quot;&gt;via webhook&lt;/span&gt;" vertex="1">
           <mxGeometry height="60" width="120" x="940" y="535" as="geometry" />
         </mxCell>
-        <mxCell id="hpxVRxoR-nbWQvJRw3YO-15" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.005;entryY=0.391;entryDx=0;entryDy=0;entryPerimeter=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-6">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="hpxVRxoR-nbWQvJRw3YO-15" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-6">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="325" y="290" />
+              <mxPoint x="325" y="322.5" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-53" connectable="0" parent="hpxVRxoR-nbWQvJRw3YO-15" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;defaultLabelBackgroundColor=page;" value="weapons, max price,&lt;div&gt;required stats&lt;/div&gt;" vertex="1">
-          <mxGeometry relative="1" x="-0.3339" as="geometry">
-            <mxPoint x="25" y="-10" as="offset" />
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <mxPoint y="-14" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="hpxVRxoR-nbWQvJRw3YO-21" edge="1" parent="1" source="hpxVRxoR-nbWQvJRw3YO-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.467;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;defaultLabelBackgroundColor=page;" target="hpxVRxoR-nbWQvJRw3YO-4">

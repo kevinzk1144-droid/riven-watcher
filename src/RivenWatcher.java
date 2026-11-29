@@ -21,9 +21,7 @@ import com.google.gson.JsonParser;
 
 public class RivenWatcher {
 
-    private static final String AUCTIONS_URL =
-            "https://api.warframe.market/v1/auctions";
-
+    private static final String AUCTIONS_URL = "https://api.warframe.market/v1/auctions";
     private static final Path WATCHLIST_PATH = Path.of("watchlist.txt");
     private static final Path SEEN_IDS_PATH = Path.of("seen_ids.txt");
 
@@ -35,8 +33,9 @@ public class RivenWatcher {
             return;
         }
 
+        // Stop here if seen_ids.txt can't be read. Otherwise every old match
+        // would get sent to Discord again.
         Set<String> sentIds;
-
         try {
             sentIds = readSeenIds();
         } catch (IOException e) {
@@ -52,8 +51,10 @@ public class RivenWatcher {
 
         System.out.println("Watcher started. Press Ctrl+C to stop.");
 
+        // Main loop: one check per minute until Ctrl+C.
         while (!Thread.currentThread().isInterrupted()) {
             try {
+                // Reread both files every round so edits apply without a restart.
                 List<WatchRule> rules = readWatchlist();
                 Set<String> blacklist = SellerBlacklist.read();
 
@@ -63,13 +64,7 @@ public class RivenWatcher {
                     System.out.println("Loaded watch rules: " + rules.size());
                     System.out.println("Blocked sellers: " + blacklist.size());
 
-                    checkAuctions(
-                            client,
-                            webhookUrl,
-                            rules,
-                            sentIds,
-                            blacklist
-                    );
+                    checkAuctions(client, webhookUrl, rules, sentIds, blacklist);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -85,7 +80,7 @@ public class RivenWatcher {
             System.out.println("Waiting 60 seconds...");
 
             try {
-                Thread.sleep(60_000);
+                Thread.sleep(60000);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
@@ -96,8 +91,8 @@ public class RivenWatcher {
     }
 
     private static String errorDetails(Exception e) {
+        // getMessage() is sometimes null, so always include the class name.
         String message = e.getMessage();
-
         if (message == null || message.isBlank()) {
             return e.getClass().getSimpleName();
         }
@@ -114,7 +109,6 @@ public class RivenWatcher {
 
         for (String line : Files.readAllLines(SEEN_IDS_PATH)) {
             String id = line.trim();
-
             if (!id.isEmpty()) {
                 sentIds.add(id);
             }
@@ -124,66 +118,55 @@ public class RivenWatcher {
     }
 
     public static void saveSeenId(String id) throws IOException {
-        Files.writeString(
-                SEEN_IDS_PATH,
-                id + System.lineSeparator(),
-                StandardOpenOption.CREATE,
-                StandardOpenOption.APPEND
-        );
+        // Append one ID per line; the file is created on the first match.
+        Files.writeString(SEEN_IDS_PATH, id + System.lineSeparator(),
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
     public static List<WatchRule> readWatchlist() throws IOException {
         List<String> lines = Files.readAllLines(WATCHLIST_PATH);
         List<WatchRule> rules = new ArrayList<>();
 
-        for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i).trim();
+        int lineNumber = 0;
+        for (String line : lines) {
+            lineNumber++;
+            line = line.trim();
 
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
 
-            // Keep the final empty field when no attributes are required.
+            // -1 keeps the empty last field, e.g. "dread,1000," has no attributes.
             String[] parts = line.split(",", -1);
 
             if (parts.length != 3) {
-                System.out.println(
-                        "Invalid watchlist line " + (i + 1)
-                                + ": expected weapon,max price,attributes"
-                );
+                System.out.println("Invalid watchlist line " + lineNumber
+                        + ": expected weapon,max price,attributes");
                 continue;
             }
 
-            String weapon = parts[0].trim().toLowerCase(Locale.ROOT);
+            String weapon = parts[0].trim().toLowerCase();
             String priceText = parts[1].trim();
-            String attributesText = parts[2].trim().toLowerCase(Locale.ROOT);
+            String attributesText = parts[2].trim().toLowerCase();
 
             if (weapon.isEmpty()) {
-                System.out.println(
-                        "Invalid watchlist line " + (i + 1)
-                                + ": weapon is empty"
-                );
+                System.out.println("Invalid watchlist line " + lineNumber + ": weapon is empty");
                 continue;
             }
 
             int maxPrice;
-
             try {
                 maxPrice = Integer.parseInt(priceText);
-
                 if (maxPrice < 0) {
                     throw new NumberFormatException();
                 }
             } catch (NumberFormatException e) {
-                System.out.println(
-                        "Invalid watchlist line " + (i + 1)
-                                + ": max price must be a non-negative integer"
-                );
+                System.out.println("Invalid watchlist line " + lineNumber
+                        + ": max price must be a non-negative integer");
                 continue;
             }
 
             Set<String> requiredAttributes = new HashSet<>();
-
             if (!attributesText.isEmpty()) {
                 for (String attribute : attributesText.split("\\s+")) {
                     requiredAttributes.add(attribute);
@@ -196,23 +179,17 @@ public class RivenWatcher {
         return rules;
     }
 
-    public static void checkAuctions(
-            HttpClient client,
-            String webhookUrl,
-            List<WatchRule> rules,
-            Set<String> sentIds,
-            Set<String> blacklist
-    ) throws IOException, InterruptedException {
+    public static void checkAuctions(HttpClient client, String webhookUrl,
+            List<WatchRule> rules, Set<String> sentIds, Set<String> blacklist)
+            throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(AUCTIONS_URL))
                 .timeout(Duration.ofSeconds(20))
                 .GET()
                 .build();
 
-        HttpResponse<String> response = client.send(
-                request,
-                HttpResponse.BodyHandlers.ofString()
-        );
+        HttpResponse<String> response =
+                client.send(request, HttpResponse.BodyHandlers.ofString());
 
         System.out.println("Auction status: " + response.statusCode());
 
@@ -221,10 +198,9 @@ public class RivenWatcher {
             return;
         }
 
-        JsonObject root = JsonParser.parseString(response.body())
-                .getAsJsonObject();
-        JsonObject payload = root.getAsJsonObject("payload");
-        JsonArray auctions = payload.getAsJsonArray("auctions");
+        // The response looks like {"payload": {"auctions": [...]}}.
+        JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+        JsonArray auctions = root.getAsJsonObject("payload").getAsJsonArray("auctions");
 
         System.out.println("Number of auctions: " + auctions.size());
 
@@ -237,6 +213,7 @@ public class RivenWatcher {
                 JsonObject auction = element.getAsJsonObject();
                 JsonObject item = auction.getAsJsonObject("item");
 
+                // The endpoint also returns non-riven auctions.
                 if (!item.get("type").getAsString().equals("riven")) {
                     continue;
                 }
@@ -255,51 +232,40 @@ public class RivenWatcher {
                 matches++;
 
                 if (sentIds.contains(riven.id)) {
-                    continue;
+                    // already notified
+                    continue; 
                 }
 
                 boolean sent;
-
                 try {
                     sent = sendDiscordMessage(client, webhookUrl, riven);
                 } catch (IOException e) {
-                    System.out.println(
-                            "Discord request failed for " + riven.id
-                                    + ": " + errorDetails(e)
-                    );
+                    // Not saved as seen, so it gets retried next round.
+                    System.out.println("Discord request failed for " + riven.id
+                            + ": " + errorDetails(e));
                     continue;
                 }
 
                 if (sent) {
-                    // Remember it in this run even if saving to disk fails.
+                    // Add to the in-memory set first, so a failed file write
+                    // doesn't cause a duplicate during this run.
                     sentIds.add(riven.id);
                     newlySent++;
-
-                    System.out.println(
-                            "Discord notification sent: " + riven.id
-                    );
+                    System.out.println("Discord notification sent: " + riven.id);
 
                     try {
                         saveSeenId(riven.id);
                     } catch (IOException e) {
-                        System.out.println(
-                                "Could not save ID " + riven.id
-                                        + ": " + errorDetails(e)
-                        );
-                        System.out.println(
-                                "This listing may be sent again after restart."
-                        );
+                        System.out.println("Could not save ID " + riven.id
+                                + ": " + errorDetails(e));
+                        System.out.println("This listing may be sent again after restart.");
                     }
                 } else {
-                    System.out.println(
-                            "Discord notification failed: " + riven.id
-                    );
+                    System.out.println("Discord notification failed: " + riven.id);
                 }
-
             } catch (RuntimeException e) {
-                System.out.println(
-                        "Skipping invalid auction: " + errorDetails(e)
-                );
+                // One auction with missing fields shouldn't kill the whole check.
+                System.out.println("Skipping invalid auction: " + errorDetails(e));
             }
         }
 
@@ -308,10 +274,7 @@ public class RivenWatcher {
         System.out.println("New notifications: " + newlySent);
     }
 
-    public static boolean matchesAnyRule(
-            Riven riven,
-            List<WatchRule> rules
-    ) {
+    public static boolean matchesAnyRule(Riven riven, List<WatchRule> rules) {
         for (WatchRule rule : rules) {
             if (rule.matches(riven)) {
                 return true;
@@ -331,10 +294,9 @@ public class RivenWatcher {
         String seller = owner.get("ingame_name").getAsString();
         String status = owner.get("status").getAsString();
 
+        // Auctions without a buyout have a null price here.
         Integer price = null;
-
-        if (auction.has("buyout_price")
-                && !auction.get("buyout_price").isJsonNull()) {
+        if (auction.has("buyout_price") && !auction.get("buyout_price").isJsonNull()) {
             price = auction.get("buyout_price").getAsInt();
         }
 
@@ -344,39 +306,27 @@ public class RivenWatcher {
         for (JsonElement attributeElement : attributes) {
             JsonObject attribute = attributeElement.getAsJsonObject();
 
-            String attributeName = attribute.get("url_name")
-                    .getAsString()
-                    .toLowerCase(Locale.ROOT);
+            String attributeName =
+                    attribute.get("url_name").getAsString().toLowerCase(Locale.ROOT);
             double value = attribute.get("value").getAsDouble();
             boolean positive = attribute.get("positive").getAsBoolean();
 
-            String description = (positive ? "[positive] " : "[negative] ")
-                    + attributeName + ": " + value;
+            attributeDescriptions.add((positive ? "[positive] " : "[negative] ")
+                    + attributeName + ": " + value);
 
-            attributeDescriptions.add(description);
-
+            // Watch rules only look at positive attributes.
             if (positive) {
                 positiveAttributes.add(attributeName);
             }
         }
 
-        return new Riven(
-                id,
-                weapon,
-                name,
-                price,
-                seller,
-                status,
-                attributeDescriptions,
-                positiveAttributes
-        );
+        return new Riven(id, weapon, name, price, seller, status,
+                attributeDescriptions, positiveAttributes);
     }
 
-    public static boolean sendDiscordMessage(
-            HttpClient client,
-            String webhookUrl,
-            Riven riven
-    ) throws IOException, InterruptedException {
+    public static boolean sendDiscordMessage(HttpClient client, String webhookUrl, Riven riven)
+            throws IOException, InterruptedException {
+        // Build the body with Gson so quotes and newlines get escaped.
         JsonObject message = new JsonObject();
         message.addProperty("content", riven.toString());
 
@@ -387,11 +337,10 @@ public class RivenWatcher {
                 .POST(HttpRequest.BodyPublishers.ofString(message.toString()))
                 .build();
 
-        HttpResponse<String> response = client.send(
-                request,
-                HttpResponse.BodyHandlers.ofString()
-        );
+        HttpResponse<String> response =
+                client.send(request, HttpResponse.BodyHandlers.ofString());
 
+        // Discord normally answers 204 No Content on success.
         if (response.statusCode() >= 200 && response.statusCode() < 300) {
             return true;
         }
@@ -406,18 +355,14 @@ class WatchRule {
     int maxPrice;
     Set<String> requiredAttributes;
 
-    public WatchRule(
-            String weapon,
-            int maxPrice,
-            Set<String> requiredAttributes
-    ) {
+    public WatchRule(String weapon, int maxPrice, Set<String> requiredAttributes) {
         this.weapon = weapon;
         this.maxPrice = maxPrice;
         this.requiredAttributes = requiredAttributes;
     }
 
     public boolean matches(Riven riven) {
-        return weapon.equalsIgnoreCase(riven.weapon)
+        return this.weapon.equalsIgnoreCase(riven.weapon)
                 && riven.price != null
                 && riven.price <= maxPrice
                 && riven.positiveAttributes.containsAll(requiredAttributes);
@@ -434,16 +379,8 @@ class Riven {
     List<String> attributes;
     Set<String> positiveAttributes;
 
-    public Riven(
-            String id,
-            String weapon,
-            String name,
-            Integer price,
-            String seller,
-            String status,
-            List<String> attributes,
-            Set<String> positiveAttributes
-    ) {
+    public Riven(String id, String weapon, String name, Integer price, String seller,
+            String status, List<String> attributes, Set<String> positiveAttributes) {
         this.id = id;
         this.weapon = weapon;
         this.name = name;
@@ -454,25 +391,22 @@ class Riven {
         this.positiveAttributes = positiveAttributes;
     }
 
+    // This text is what gets posted to Discord.
     @Override
     public String toString() {
-        StringBuilder result = new StringBuilder();
-
-        result.append("------------------------------\n");
-        result.append("ID: ").append(id).append("\n");
-        result.append("Weapon: ").append(weapon).append("\n");
-        result.append("Riven name: ").append(name).append("\n");
-        result.append("Price: ")
-                .append(price == null ? "No buyout price" : price)
-                .append("\n");
-        result.append("Seller: ").append(seller).append("\n");
-        result.append("Seller status: ").append(status).append("\n");
-        result.append("Attributes:\n");
+        String result = "------------------------------\n"
+                + "ID: " + id + "\n"
+                + "Weapon: " + weapon + "\n"
+                + "Riven name: " + name + "\n"
+                + "Price: " + (price == null ? "No buyout price" : price) + "\n"
+                + "Seller: " + seller + "\n"
+                + "Seller status: " + status + "\n"
+                + "Attributes:\n";
 
         for (String attribute : attributes) {
-            result.append("  ").append(attribute).append("\n");
+            result += "  " + attribute + "\n";
         }
 
-        return result.toString();
+        return result;
     }
 }
