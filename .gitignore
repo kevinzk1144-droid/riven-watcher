@@ -2,3 +2,7 @@ config.txt
 data/seen_ids.txt
 /seen_ids.txt
 /out/
+/price-history.csv
+/price-history-export.csv
+/seller-whitelist.txt
+/filter-profiles/

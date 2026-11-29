@@ -47,6 +47,10 @@ public class RivenWatcher {
 
         System.out.println("Loaded seen IDs: " + sentIds.size());
 
+        MarketHistory history;
+        try { history = new MarketHistory(Path.of("price-history.csv")); }
+        catch (IOException e) { System.out.println("Cannot read price history: " + errorDetails(e)); return; }
+
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -59,6 +63,7 @@ public class RivenWatcher {
                 // Reread both files every round so edits apply without a restart.
                 List<WatchRule> rules = readWatchlist();
                 Set<String> blacklist = SellerBlacklist.read();
+                Set<String> whitelist = SellerWhitelist.read();
 
                 if (rules.isEmpty()) {
                     System.out.println("Watchlist has no valid rules.");
@@ -66,7 +71,7 @@ public class RivenWatcher {
                     System.out.println("Loaded watch rules: " + rules.size());
                     System.out.println("Blocked sellers: " + blacklist.size());
 
-                    checkAuctions(client, webhookUrl, rules, sentIds, blacklist);
+                    checkAuctions(client, webhookUrl, rules, sentIds, blacklist, whitelist, history);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -103,13 +108,16 @@ public class RivenWatcher {
     }
 
     public static Set<String> readSeenIds() throws IOException {
+        return readSeenIds(SEEN_IDS_PATH);
+    }
+
+    public static Set<String> readSeenIds(Path path) throws IOException {
         Set<String> sentIds = new HashSet<>();
 
-        if (!Files.exists(SEEN_IDS_PATH)) {
-            return sentIds;
-        }
-
-        for (String line : Files.readAllLines(SEEN_IDS_PATH)) {
+        List<String> lines;
+        try { lines = Files.readAllLines(path); }
+        catch (NoSuchFileException e) { return sentIds; }
+        for (String line : lines) {
             String id = line.trim();
             if (!id.isEmpty()) {
                 sentIds.add(id);
@@ -120,8 +128,12 @@ public class RivenWatcher {
     }
 
     public static void saveSeenId(String id) throws IOException {
+        saveSeenId(SEEN_IDS_PATH, id);
+    }
+
+    public static void saveSeenId(Path path, String id) throws IOException {
         // Append one ID per line; the file is created on the first match.
-        Files.writeString(SEEN_IDS_PATH, id + System.lineSeparator(),
+        Files.writeString(path, id + System.lineSeparator(),
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     }
 
@@ -182,7 +194,8 @@ public class RivenWatcher {
     }
 
     public static void checkAuctions(HttpClient client, String webhookUrl,
-            List<WatchRule> rules, Set<String> sentIds, Set<String> blacklist)
+            List<WatchRule> rules, Set<String> sentIds, Set<String> blacklist,
+            Set<String> whitelist, MarketHistory history)
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(AUCTIONS_URL + "?limit=" + AUCTION_LIMIT))
@@ -226,11 +239,18 @@ public class RivenWatcher {
 
                 Riven riven = parseRiven(auction, item);
 
+                if (riven.price != null) {
+                    riven.marketScore = history.score(riven.weapon, riven.price, riven.id);
+                    try { history.record(riven.id, riven.weapon, riven.price); }
+                    catch (IOException e) { System.out.println("History write failed: " + errorDetails(e)); }
+                }
+
                 if (!matchesAnyRule(riven, rules)) {
                     continue;
                 }
 
-                if (SellerBlacklist.contains(blacklist, riven.seller)) {
+                if (SellerBlacklist.contains(blacklist, riven.seller)
+                        || !SellerWhitelist.allows(whitelist, riven.seller)) {
                     blocked++;
                     continue;
                 }
@@ -388,6 +408,7 @@ class Riven {
     String status;
     List<String> attributes;
     Set<String> positiveAttributes;
+    String marketScore;
 
     public Riven(String id, String weapon, String name, Integer price, String seller,
             String status, List<String> attributes, Set<String> positiveAttributes) {
@@ -416,6 +437,8 @@ class Riven {
         for (String attribute : attributes) {
             result += "  " + attribute + "\n";
         }
+
+        if (marketScore != null) result += "Local price comparison: " + marketScore + "\n";
 
         return result;
     }
