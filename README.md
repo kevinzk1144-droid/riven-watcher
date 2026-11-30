@@ -143,7 +143,7 @@ are blocked.
 From the project root:
 
 ```powershell
-javac -cp "lib\gson.jar" -d out src\RivenWatcher.java src\SellerBlacklist.java src\SellerWhitelist.java src\MarketHistory.java src\FilterProfiles.java src\RivenTools.java
+javac -cp "lib\gson.jar" -d out src\RivenWatcher.java src\SellerBlacklist.java
 java -cp "out;lib\gson.jar" RivenWatcher
 ```
 
@@ -272,10 +272,9 @@ are skipped, and `buyout_price` is `null` for auctions without a buyout.
 Compile and run the filter and blacklist checks:
 
 ```powershell
-javac -cp "lib\gson.jar" -d out src\RivenWatcher.java src\SellerBlacklist.java src\SellerWhitelist.java src\MarketHistory.java src\FilterProfiles.java src\RivenTools.java src\FilterTest.java src\SellerBlacklistTest.java src\RoadmapTest.java
+javac -cp "lib\gson.jar" -d out src\RivenWatcher.java src\SellerBlacklist.java src\FilterTest.java src\SellerBlacklistTest.java
 java -cp "out;lib\gson.jar" FilterTest
 java -cp "out;lib\gson.jar" SellerBlacklistTest
-java -cp "out;lib\gson.jar" RoadmapTest
 ```
 
 ## Roadmap
@@ -287,12 +286,12 @@ java -cp "out;lib\gson.jar" RoadmapTest
 - [x] Persist successfully notified auction IDs
 - [x] Add basic error handling
 - [x] Add a seller blacklist (Schedule feature)
-- [x] Add a seller whitelist
-- [x] Add tests for deduplication persistence
-- [x] Add a price comparison against locally observed listings
-- [x] Track observed price history and export it to CSV
-- [ ] Add Discord slash commands to change filters
-- [x] Add saved filter preset profiles
+- [ ] Add a seller whitelist
+- [ ] Add unit tests for deduplication
+- [ ] Add a “cheapness” score compared with the market average
+- [ ] Track price history and export it to CSV
+- [ ] Add Discord commands to change filters
+- [ ] Add saved filter preset profiles
 
 ## Current Limitations
 
@@ -305,39 +304,6 @@ java -cp "out;lib\gson.jar" RoadmapTest
   the listing may be sent again after a restart.
 - Invalid watchlist rules are reported and skipped.
 
-## Seller whitelist
-
-Optionally create `seller-whitelist.txt`, with one seller name per line.
-An absent or empty file allows all sellers. When nonempty, only those
-sellers are allowed. The blacklist takes precedence. Both lists are read on
-each check; matches are case-insensitive.
-
-## Local price history and comparison
-
-The program records each observed Riven with a buyout price once in
-`price-history.csv`. The notification compares a listing against the average
-of at least three **other locally observed listings** of the same weapon.
-The percentage can be negative when the price is higher than the average.
-This is not a complete market average: it depends on observed listings and
-does not adjust for attributes, ranks, or whether an item sold. The
-`RivenTools export` command copies the history to `price-history-export.csv` on
-the computer running the watcher.
-
-## Filter profiles and CSV export
-
-From the project root, save or restore a watchlist profile, or export the
-locally observed price history:
-
-```powershell
-java -cp "out;lib\gson.jar" RivenTools save my_profile
-java -cp "out;lib\gson.jar" RivenTools load my_profile
-java -cp "out;lib\gson.jar" RivenTools export
-```
-
-Profiles are stored under `filter-profiles/` and restore `watchlist.txt`.
-Names may contain letters, numbers, underscores, and hyphens only. Export
-writes `price-history-export.csv`. Stop the watcher before exporting.
-
 ## Demo
 
-[Video walkthrough](YOUR_VIDEO_URL)
+[Video walkthrough](./docs/video-walkthrough-silent.mp4)
