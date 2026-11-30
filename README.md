@@ -306,4 +306,4 @@ java -cp "out;lib\gson.jar" SellerBlacklistTest
 
 ## Demo
 
-[Video walkthrough](YOUR_VIDEO_URL)
+[Video walkthrough](./docs/video-walkthrough-silent.mp4)
